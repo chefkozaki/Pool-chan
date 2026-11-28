@@ -1,0 +1,31 @@
+{
+  "name": "pool-chan",
+  "version": "1.0.0",
+  "description": "Pool-chan AI Discord chatbot built with discord.js v14, TypeScript, and Google Gemini API",
+  "type": "module",
+  "main": "dist/index.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node --max-old-space-size=240 dist/index.js",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.30.0",
+    "discord.js": "^14.25.1",
+    "dotenv": "^17.2.3",
+    "file-type": "^21.1.1",
+    "pino": "^10.1.0",
+    "sharp": "^0.34.5",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
