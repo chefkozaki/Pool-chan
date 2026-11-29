@@ -21,9 +21,9 @@ export const APIKEY_MODAL_ID = 'apikey_add_modal';
 export const apikeyCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName('apikey')
-    .setDescription('Quản lý Gemini API key cá nhân (BYOK) và kiểm tra lượt dùng mỗi ngày')
+    .setDescription('Quản lý Groq API key cá nhân (BYOK) và kiểm tra lượt dùng mỗi ngày')
     .addSubcommand((sub) =>
-      sub.setName('add').setDescription('Mở hộp thoại nhập Gemini API key cá nhân (mã hóa AES-256)'),
+      sub.setName('add').setDescription('Mở hộp thoại nhập Groq API key cá nhân (mã hóa AES-256)'),
     )
     .addSubcommand((sub) =>
       sub.setName('list').setDescription('Xem danh sách API key bạn đã lưu (chỉ mình bạn thấy)'),
@@ -55,11 +55,11 @@ export const apikeyCommand: SlashCommand = {
 
       const modal = new ModalBuilder()
         .setCustomId(APIKEY_MODAL_ID)
-        .setTitle('Thêm Gemini API Key');
+        .setTitle('Thêm Groq API Key');
 
       const keyInput = new TextInputBuilder()
         .setCustomId('api_key')
-        .setLabel('Gemini API Key (AIza...)')
+        .setLabel('Groq API Key (gsk_...)')
         .setStyle(TextInputStyle.Short)
         .setRequired(true);
 

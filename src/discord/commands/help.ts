@@ -27,7 +27,7 @@ export const helpCommand: SlashCommand = {
         {
           name: 'Bộ nhớ, Cảm xúc & Tiện ích',
           value:
-            '• `/memory view|set|delete|clear` — Quản lý ghi nhớ về bạn\n• `/affection` — Xem tâm trạng & độ thân thiết (Bond)\n• `/reminder list|cancel` — Xem / hủy nhắc lịch\n• `/apikey add|list|remove|quota` — Tự gắn Gemini API key\n• `/forgetme` — Xóa toàn bộ dữ liệu của bạn',
+            '• `/memory view|set|delete|clear` — Quản lý ghi nhớ về bạn\n• `/affection` — Xem tâm trạng & độ thân thiết (Bond)\n• `/reminder list|cancel` — Xem / hủy nhắc lịch\n• `/apikey add|list|remove|quota` — Tự gắn Groq API key\n• `/forgetme` — Xóa toàn bộ dữ liệu của bạn',
         },
       );
 

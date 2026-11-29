@@ -1,6 +1,6 @@
 # Pool-chan Discord AI Chatbot
 
-**Pool-chan** là bot AI Discord viết bằng **TypeScript + `discord.js` v14 + Google Gemini API**, lấy cảm hứng kiến trúc từ [idoldange/Arona](https://github.com/idoldange/Arona) nhưng được thiết kế gọn nhẹ trên một runtime Node.js duy nhất.
+**Pool-chan** là bot AI Discord viết bằng **TypeScript + `discord.js` v14 + Groq AI API**, lấy cảm hứng kiến trúc từ [idoldange/Arona](https://github.com/idoldange/Arona) nhưng được thiết kế gọn nhẹ trên một runtime Node.js duy nhất.
 
 Tính cách mặc định của Pool-chan là **tsundere điển hình** (ngôn ngữ chính tiếng Việt): bề ngoài thẳng thắn, hơi nóng nảy và hay càu nhàu, nhưng bên trong tình cảm, chu đáo và dễ ngại ngùng.
 
@@ -24,15 +24,15 @@ Tính cách mặc định của Pool-chan là **tsundere điển hình** (ngôn 
   - Lazy-loaded tool groups: **Nhắc lịch** (`scheduler`), **Todo List** (`todo`), **Thời tiết / YouTube / Tóm tắt kênh** (`utility`).
 - **Quản lý kênh & BYOK:**
   - Lệnh **`/ignore pick`** mở menu chọn nhiều kênh trực quan (`ChannelSelectMenu`), kèm `/ignore add|remove|list`.
-  - Hỗ trợ gắn Gemini API key cá nhân mã hóa AES-256-GCM (`/apikey add`) và xóa toàn bộ dữ liệu cá nhân (`/forgetme`).
+  - Hỗ trợ gắn Groq API key cá nhân mã hóa AES-256-GCM (`/apikey add`) và xóa toàn bộ dữ liệu cá nhân (`/forgetme`).
 
 ---
 
 ## Yêu cầu hệ thống
 
-- **Node.js 22+** (đã kiểm thử với Node.js `v26.12.1`, sử dụng `node:sqlite` tích hợp sẵn).
+- **Node.js 22+** (đã kiểm thử với Node.js `v24+`, sử dụng `node:sqlite` tích hợp sẵn).
 - Bot Discord trên [Discord Developer Portal](https://discord.com/developers/applications) đã bật **Privileged Gateway Intent: `MESSAGE CONTENT INTENT`**.
-- **Gemini API Key** từ [Google AI Studio](https://aistudio.google.com/).
+- **Groq API Key** từ [Groq Console](https://console.groq.com/keys).
 
 ---
 
@@ -51,7 +51,7 @@ Tính cách mặc định của Pool-chan là **tsundere điển hình** (ngôn 
    Các biến bắt buộc:
    - `DISCORD_TOKEN`
    - `DISCORD_CLIENT_ID`
-   - `GEMINI_API_KEYS` (1 key hoặc nhiều key cách nhau bởi dấu `,` để tự xoay vòng khi quá tải)
+   - `GROQ_API_KEYS` (1 key `gsk_...` hoặc nhiều key cách nhau bởi dấu `,` để tự xoay vòng khi quá tải)
 
 3. Kiểm tra & build:
    ```bash
@@ -66,32 +66,41 @@ Tính cách mặc định của Pool-chan là **tsundere điển hình** (ngôn 
 
 ---
 
-## Deploy lên HeavenCloud (356 MB RAM / 715 MB Disk)
+## Deploy lên Wispbyte (Free Plan 512 MB RAM / 1 GB Disk)
 
-Bot đã được tối ưu sẵn cho container RAM thấp (`sharp.cache(false)`, `sharp.concurrency(1)`, giới hạn media cache ≤ 20 mục, heap cap `--max-old-space-size=240` và file `index.js` tương thích sẵn với Pterodactyl).
+Bot đã được tối ưu sẵn cho container Wispbyte (`sharp.cache(false)`, `sharp.concurrency(1)`, giới hạn media cache ≤ 20 mục, heap cap `--max-old-space-size=384`, và file `index.js` tự kiểm tra Node.js ≥ 22.13 cũng như tự build lại khi cập nhật code từ Git).
 
-### Cách 1: Upload gói build gọn nhẹ (Khuyên dùng — tiết kiệm Disk & RAM tối đa)
+### Cách 1: Upload gói build gọn nhẹ (Khuyên dùng — nhanh & tiết kiệm Disk)
 1. Trên máy của bạn, build sẵn bản JS:
    ```bash
-   npm.cmd run build
+   npm run build
    ```
-2. Nén thành 1 file `.zip` chỉ gồm **4 mục sau** (*KHÔNG nén `node_modules/` của Windows và KHÔNG nén `data/` nếu muốn chạy sạch*):
+   *(Trên Windows PowerShell dùng `npm.cmd run build`.)*
+2. Nén thành 1 file `.zip` (ví dụ `pool-chan-wispbyte.zip`) chỉ gồm **4 mục sau** (*KHÔNG nén `node_modules/` của Windows và KHÔNG nén `data/` nếu muốn chạy sạch*):
    - `dist/`
    - `index.js`
    - `package.json`
    - `package-lock.json`
-3. Trên panel HeavenCloud:
-   - **Startup → Docker Image / Node.js version:** chọn **Node.js 22** (≥ 22.13) hoặc **Node.js 24**.
-   - **Files:** Upload file `.zip` rồi bấm **Unarchive** (giải nén), sau đó tạo file `.env` (dán nội dung cấu hình của bạn vào).
-   - **Startup:**
-     - Main file: `index.js` (hoặc `dist/index.js`)
-     - Nếu panel có mục chạy lệnh cài gói, dùng `npm ci --omit=dev` (hoặc `npm install --omit=dev`).
-     - Bật **Start** — panel sẽ tự cài `node_modules` bản Linux (~70 MB) và khởi chạy bot.
+3. Trên panel **Wispbyte**:
+   - **Create Server:** Chọn runtime **Node.js**.
+   - **Startup → Docker Image:** Chọn **Node.js 22** (≥ 22.13) hoặc **Node.js 24** *(bắt buộc cho `node:sqlite`)*.
+   - **Startup → Main file:** Giữ mặc định `index.js`.
+   - **Files:** Upload file `.zip` lên `/home/container/` rồi bấm **Unarchive** (giải nén), xóa file `.zip` sau khi giải nén để tiết kiệm dung lượng.
+   - **Biến môi trường:** Điền các biến bắt buộc (`DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `GROQ_API_KEYS`, ...) vào mục **Startup / Environment Variables** trên Wispbyte, hoặc tạo file `.env` trong **Files**. Khuyên thêm `NODE_OPTIONS=--max-old-space-size=384` để giới hạn heap V8 an toàn trong 512 MB RAM.
+   - Bấm **Start** — Wispbyte tự phát hiện `package.json`, cài `node_modules` bản Linux và khởi chạy bot qua `index.js`.
 
-### Cách 2: Deploy qua GitHub trên HeavenCloud
+### Cách 2: Deploy qua GitHub trên Wispbyte
 1. Push code lên GitHub (nhớ **không** commit `.env`).
-2. Điền Repo URL trong mục **Startup → Git** trên HeavenCloud, chọn **Node.js 22/24**.
-3. Tạo file `.env` trong mục **Files**, chạy build `npm install && npm run build`, rồi khởi chạy với `npm start`.
+2. Trên panel **Wispbyte → Startup**:
+   - Chọn **Docker Image:** **Node.js 22** hoặc **Node.js 24**.
+   - Điền **Git Repo Address** (và bật **Auto Update** nếu muốn tự kéo code mới khi restart).
+   - **Main file:** `index.js`.
+3. Điền biến môi trường trong **Startup / Environment Variables** (hoặc tạo file `.env` trong **Files**).
+4. Bấm **Start** — Wispbyte tự chạy `npm install`, sau đó `index.js` tự chạy `npm run build` lần đầu và mỗi khi `src/` có thay đổi mới hơn `dist/`.
+
+### Lưu ý khi dùng Wispbyte Free Plan
+- **1 Bot / 1 Server:** Wispbyte chỉ cho phép chạy 1 Discord bot trên mỗi server instance.
+- **Duy trì uptime 24/7:** Đăng nhập vào panel Wispbyte ít nhất **1 lần mỗi 2 tuần** để server miễn phí không bị tạm dừng.
 
 ---
 
@@ -107,5 +116,5 @@ Bot đã được tối ưu sẵn cho container RAM thấp (`sharp.cache(false)`
 | `/memory view` / `set` / `delete` / `clear` | Xem hoặc sửa thông tin Pool-chan nhớ về bạn |
 | `/affection` | Xem tâm trạng hiện tại và độ thân thiết (Bond) |
 | `/reminder list` / `cancel` | Xem hoặc hủy nhắc lịch |
-| `/apikey add` / `list` / `remove` / `quota` | Quản lý Gemini API key cá nhân & lượt dùng |
+| `/apikey add` / `list` / `remove` / `quota` | Quản lý Groq API key cá nhân & lượt dùng |
 | `/forgetme` | Xóa toàn bộ dữ liệu của bạn khỏi cơ sở dữ liệu |

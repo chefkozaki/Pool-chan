@@ -26,15 +26,16 @@ function parseStringList(raw: string | undefined): string[] {
 const rawEnvSchema = z.object({
   DISCORD_TOKEN: z.string().default(''),
   DISCORD_CLIENT_ID: z.string().default(''),
-  GEMINI_API_KEYS: z.string().optional(),
-  GEMINI_API_KEY: z.string().optional(),
-  DEFAULT_MODEL: z.string().default('gemini-2.5-flash'),
-  FALLBACK_MODEL: z.string().default('gemini-2.5-flash-lite'),
+  GROQ_API_KEYS: z.string().optional(),
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_BASE_URL: z.string().default('https://api.groq.com/openai/v1'),
+  DEFAULT_MODEL: z.string().default('meta-llama/llama-4-scout-17b-16e-instruct'),
+  FALLBACK_MODEL: z.string().default('llama-3.3-70b-versatile,llama-3.1-8b-instant'),
   ADMIN_IDS: z.string().optional(),
   APIKEY_ENCRYPT_SECRET: z.string().default(''),
   FREE_TIER_DAILY_LIMIT: z.coerce.number().int().min(0).default(0),
   INFLIGHT_DELAY_MS: z.coerce.number().int().min(0).default(4000),
-  HISTORY_LIMIT: z.coerce.number().int().min(1).max(50).default(20),
+  HISTORY_LIMIT: z.coerce.number().int().min(1).max(50).default(12),
   TIMEZONE: z.string().default('Asia/Ho_Chi_Minh'),
   TENOR_API_KEY: z.string().default(''),
   GIPHY_API_KEY: z.string().default(''),
@@ -45,7 +46,8 @@ const rawEnvSchema = z.object({
 export interface AppConfig {
   discordToken: string;
   discordClientId: string;
-  geminiApiKeys: string[];
+  groqApiKeys: string[];
+  groqBaseUrl: string;
   defaultModel: string;
   fallbackModel: string;
   fallbackModels: string[];
@@ -63,18 +65,19 @@ export interface AppConfig {
 
 export function loadConfig(source: Record<string, string | undefined> = process.env): AppConfig {
   const parsed = rawEnvSchema.parse(source);
-  const fromKeys = parseStringList(parsed.GEMINI_API_KEYS);
-  const geminiKeys = fromKeys.length > 0 ? fromKeys : parseStringList(parsed.GEMINI_API_KEY);
+  const fromKeys = parseStringList(parsed.GROQ_API_KEYS);
+  const groqKeys = fromKeys.length > 0 ? fromKeys : parseStringList(parsed.GROQ_API_KEY);
   const adminIds = new Set(parseStringList(parsed.ADMIN_IDS));
 
   const fallbackModels = parseStringList(parsed.FALLBACK_MODEL);
-  const defaultFallback = fallbackModels[0] ?? 'gemini-2.5-flash-lite';
+  const defaultFallback = fallbackModels[0] ?? 'llama-3.3-70b-versatile';
 
   return {
     discordToken: parsed.DISCORD_TOKEN.trim(),
     discordClientId: parsed.DISCORD_CLIENT_ID.trim(),
-    geminiApiKeys: geminiKeys,
-    defaultModel: parsed.DEFAULT_MODEL.trim() || 'gemini-2.5-flash',
+    groqApiKeys: groqKeys,
+    groqBaseUrl: parsed.GROQ_BASE_URL.trim() || 'https://api.groq.com/openai/v1',
+    defaultModel: parsed.DEFAULT_MODEL.trim() || 'meta-llama/llama-4-scout-17b-16e-instruct',
     fallbackModel: defaultFallback,
     fallbackModels: fallbackModels.length > 0 ? fallbackModels : [defaultFallback],
     adminIds,
@@ -97,8 +100,8 @@ export function assertBotCredentials(cfg: AppConfig): void {
   if (!cfg.discordClientId) {
     throw new Error('Missing DISCORD_CLIENT_ID in environment.');
   }
-  if (cfg.geminiApiKeys.length === 0) {
-    throw new Error('Missing GEMINI_API_KEYS (or GEMINI_API_KEY) in environment.');
+  if (cfg.groqApiKeys.length === 0) {
+    throw new Error('Missing GROQ_API_KEYS (or GROQ_API_KEY) in environment.');
   }
 }
 

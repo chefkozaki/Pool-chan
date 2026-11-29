@@ -1,6 +1,6 @@
 import type { Message } from 'discord.js';
 import { AffectionManager } from './affection/manager.js';
-import { GeminiProvider } from './ai/geminiProvider.js';
+import { GroqProvider } from './ai/groqProvider.js';
 import { KeyPool } from './ai/keyPool.js';
 import { assertBotCredentials, env } from './config/env.js';
 import { createDiscordClient } from './discord/client.js';
@@ -22,8 +22,8 @@ async function bootstrap(): Promise<void> {
   const affection = new AffectionManager();
   affection.load();
 
-  const keyPool = new KeyPool(env.geminiApiKeys);
-  const aiProvider = new GeminiProvider(keyPool);
+  const keyPool = new KeyPool(env.groqApiKeys);
+  const aiProvider = new GroqProvider(keyPool, env.groqBaseUrl);
   const toolRegistry = createToolRegistry();
   const toolGroups = new ToolGroupManager();
   const merger = new FollowupMerger<Message>(env.inflightDelayMs);

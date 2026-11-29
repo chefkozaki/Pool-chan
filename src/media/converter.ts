@@ -3,7 +3,7 @@ import { fileTypeFromBuffer } from 'file-type';
 import sharp from 'sharp';
 import { MAX_IMAGE_DIM, MAX_TEXT_LINES } from '../config/constants.js';
 
-// Keep libvips memory low on 356 MB RAM containers (e.g. HeavenCloud)
+// Keep libvips memory low on constrained containers (e.g. Wispbyte 512 MB RAM)
 sharp.cache(false);
 sharp.concurrency(1);
 
@@ -50,7 +50,7 @@ const EXT_TO_LANG: Record<string, string> = {
   txt: 'text',
 };
 
-export const GEMINI_SUPPORTED_MIMES = new Set([
+export const SUPPORTED_MEDIA_MIMES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
@@ -130,13 +130,13 @@ export function normalizeMime(mime: string, filename: string): string | null {
   const lower = mime.toLowerCase().split(';')[0]?.trim() ?? '';
   const ext = path.extname(filename).toLowerCase();
 
-  if (GEMINI_SUPPORTED_MIMES.has(lower)) {
+  if (SUPPORTED_MEDIA_MIMES.has(lower)) {
     return lower;
   }
   if (lower.startsWith('image/')) {
     if (lower.includes('jpeg') || lower.includes('jpg')) return 'image/jpeg';
     if (lower.includes('png')) return 'image/png';
-    if (lower.includes('gif')) return 'image/gif'; // Converted to PNG before sending to Gemini
+    if (lower.includes('gif')) return 'image/gif'; // Converted to PNG before sending to AI vision model
     if (lower.includes('webp')) return 'image/webp';
     return 'image/png';
   }

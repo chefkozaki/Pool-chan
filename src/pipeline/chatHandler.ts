@@ -87,7 +87,7 @@ export async function handleChatTurn(
     const resetUnix = getNextMidnightPacificUnix();
     await sendReplyOrFile(
       message.channel,
-      `Hmph! Hôm nay cậu hết lượt miễn phí rồi đó! Chờ đến <t:${resetUnix}:R> hoặc dùng \`/apikey add\` để tự gắn Gemini key của cậu vào đi~`,
+      `Hmph! Hôm nay cậu hết lượt miễn phí rồi đó! Chờ đến <t:${resetUnix}:R> hoặc dùng \`/apikey add\` để tự gắn Groq API key của cậu vào đi~`,
       { replyTo: message, isDm: options.isDm },
     );
     return;
@@ -198,7 +198,7 @@ export async function handleChatTurn(
         result.error === 'rate_limit'
           ? 'Á—! Hệ thống đang chạm giới hạn lượt gọi (429) rồi, chờ chút rồi nhắn lại với mình nhé!'
           : result.error === 'overloaded'
-            ? 'Hmph, máy chủ Google AI đang quá tải tạm thời (503) rồi! Chờ vài giây rồi nhắn lại nhé.'
+            ? 'Hmph, máy chủ Groq AI đang quá tải tạm thời (503) rồi! Chờ vài giây rồi nhắn lại nhé.'
             : result.error === 'invalid_keys'
               ? 'Hmph, API key bị từ chối hết rồi! Nhờ admin hoặc cậu kiểm tra lại key bằng `/apikey list` đi.'
               : 'Ưm... đầu óc mình tự nhiên trục trặc kết nối tới máy chủ AI rồi, thử lại sau một chút nhé.';
