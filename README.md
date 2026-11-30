@@ -53,6 +53,7 @@ Tính cách mặc định của Pool-chan là **tsundere điển hình** (ngôn 
    - `DISCORD_TOKEN`
    - `DISCORD_CLIENT_ID`
    - `GROQ_API_KEYS` (1 key `gsk_...` hoặc nhiều key cách nhau bởi dấu `,` để tự xoay vòng khi quá tải)
+   - Tuỳ chọn deploy slash command: mặc định bot deploy theo từng server (`COMMAND_DEPLOY_SCOPE=guild`) để cập nhật lệnh tức thì (có thể đặt `DISCORD_GUILD_IDS` để giới hạn server, hoặc đổi sang `global` nếu muốn dùng slash command trong DM).
 
 3. Kiểm tra & build:
    ```bash

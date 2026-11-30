@@ -26,6 +26,9 @@ function parseStringList(raw: string | undefined): string[] {
 const rawEnvSchema = z.object({
   DISCORD_TOKEN: z.string().default(''),
   DISCORD_CLIENT_ID: z.string().default(''),
+  DISCORD_GUILD_IDS: z.string().optional(),
+  DISCORD_GUILD_ID: z.string().optional(),
+  COMMAND_DEPLOY_SCOPE: z.enum(['guild', 'global']).default('guild'),
   GROQ_API_KEYS: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   GROQ_BASE_URL: z.string().default('https://api.groq.com/openai/v1'),
@@ -47,6 +50,8 @@ const rawEnvSchema = z.object({
 export interface AppConfig {
   discordToken: string;
   discordClientId: string;
+  discordGuildIds: string[];
+  commandDeployScope: 'guild' | 'global';
   groqApiKeys: string[];
   groqBaseUrl: string;
   defaultModel: string;
@@ -73,10 +78,15 @@ export function loadConfig(source: Record<string, string | undefined> = process.
 
   const fallbackModels = parseStringList(parsed.FALLBACK_MODEL);
   const defaultFallback = fallbackModels[0] ?? 'openai/gpt-oss-120b';
+  const fromGuildIds = parseStringList(parsed.DISCORD_GUILD_IDS);
+  const discordGuildIds =
+    fromGuildIds.length > 0 ? fromGuildIds : parseStringList(parsed.DISCORD_GUILD_ID);
 
   return {
     discordToken: parsed.DISCORD_TOKEN.trim(),
     discordClientId: parsed.DISCORD_CLIENT_ID.trim(),
+    discordGuildIds,
+    commandDeployScope: parsed.COMMAND_DEPLOY_SCOPE,
     groqApiKeys: groqKeys,
     groqBaseUrl: parsed.GROQ_BASE_URL.trim() || 'https://api.groq.com/openai/v1',
     defaultModel: parsed.DEFAULT_MODEL.trim() || 'qwen/qwen3.8-27b',
