@@ -16,8 +16,9 @@ Tính cách mặc định của Pool-chan là **tsundere điển hình** (ngôn 
   - Đọc tin nhắn được **Reply**, tin nhắn **Forward** (`messageSnapshots`), **Embed** của người dùng, và lịch sử kênh gần nhất.
   - Xem **hình ảnh** (`PNG`, `JPG`, `WEBP`), tự chuyển **GIF → PNG** bằng `sharp`, tự trích xuất link ảnh **Discord CDN / Tenor / Giphy / Imgur** dán trong text.
   - Đọc trực tiếp file **PDF**, **Audio / Voice Message** và **tệp văn bản / mã nguồn**.
-- **Bộ nhớ dài hạn & Hệ thống Cảm xúc (SQLite `node:sqlite`):**
+- **Bộ nhớ dài hạn & Hệ thống Cảm xúc (SQLite `node:sqlite` + `context.md`):**
   - Ghi nhớ thông tin theo từng người dùng (`user_memory`), từng kênh (`channel_memory`), từng server (`guild_memory`) và tìm kiếm tin nhắn cũ bằng **FTS5**.
+  - Hỗ trợ tệp **`context.md`** (chỉnh sửa trực tiếp hoặc qua **`/train`**) để lưu ngữ cảnh/quy tắc dài hạn, đi kèm **cache 2 tầng** (TTL + `stat` + cache system prompt) và sắp xếp tiền tố thân thiện với **Groq Prompt Caching** để phản hồi nhanh.
   - Hệ thống **Mood & Bond** (`/affection`) giúp sắc thái tsundere thay đổi tự nhiên theo độ thân thiết và diễn biến cuộc trò chuyện.
 - **Tool Calling & Tiện ích mở rộng:**
   - Core tools: `user_memory`, `channel_memory`, `guild_memory`, `web_search` (DuckDuckGo), `fetch_url` (có chặn SSRF), `load_more_history`, `search_past_messages`.
@@ -114,6 +115,7 @@ Bot đã được tối ưu sẵn cho container Wispbyte (`sharp.cache(false)`, 
 | `/channel add` / `remove` / `list` | Bật/tắt chế độ tự động trò chuyện trong kênh |
 | `/clear` | Đặt mốc quên ngữ cảnh tin nhắn trước thời điểm hiện tại |
 | `/memory view` / `set` / `delete` / `clear` | Xem hoặc sửa thông tin Pool-chan nhớ về bạn |
+| `/train add` / `view` / `remove` / `clear` / `reload` | Thêm/quản lý ngữ cảnh dài hạn trong `context.md` (có cache) |
 | `/affection` | Xem tâm trạng hiện tại và độ thân thiết (Bond) |
 | `/reminder list` / `cancel` | Xem hoặc hủy nhắc lịch |
 | `/apikey add` / `list` / `remove` / `quota` | Quản lý Groq API key cá nhân & lượt dùng |

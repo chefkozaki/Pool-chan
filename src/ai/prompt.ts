@@ -2,9 +2,32 @@ export interface PromptOptions {
   isGroupChannel: boolean;
   isNsfwChannel: boolean;
   extraRules?: string;
+  longTermContext?: string;
+  longTermContextVersion?: number;
+}
+
+interface PromptCacheEntry {
+  rawContext: string;
+  prompt: string;
+}
+
+const MAX_PROMPT_CACHE_ENTRIES = 16;
+const promptCache = new Map<string, PromptCacheEntry>();
+
+export function clearSystemPromptCache(): void {
+  promptCache.clear();
 }
 
 export function buildSystemPrompt(options: PromptOptions): string {
+  const normalizedContext = options.longTermContext?.trim() ?? '';
+  const extraRules = options.extraRules ?? '';
+  const cacheKey = `${options.isGroupChannel ? 1 : 0}|${options.isNsfwChannel ? 1 : 0}|${extraRules}|v:${options.longTermContextVersion ?? ''}`;
+
+  const cached = promptCache.get(cacheKey);
+  if (cached && cached.rawContext === normalizedContext) {
+    return cached.prompt;
+  }
+
   const groupRule = options.isGroupChannel
     ? `- **Tin nhắn trong kênh nhóm:** Nếu mọi người đang nói chuyện riêng với nhau và hoàn toàn không hướng tới bạn hoặc không cần bạn góp ý, hãy trả về CHÍNH XÁC chuỗi \`<!-- ignore -->\` (không kèm chữ nào khác). Ngược lại, nếu được hỏi, được nhắc tên, có ảnh/meme thú vị, hoặc cuộc trò chuyện hướng về bạn thì trả lời tự nhiên.`
     : `- **Tin nhắn riêng (DM) hoặc được tag/reply trực tiếp:** Luôn phản hồi trực tiếp.`;
@@ -13,7 +36,11 @@ export function buildSystemPrompt(options: PromptOptions): string {
     ? ''
     : `- **Kênh SFW:** Giữ nội dung lành mạnh, tuân thủ quy tắc cộng đồng Discord (không nội dung 18+, bạo lực cực đoan, kích động thù ghét hay lộ thông tin cá nhân).`;
 
-  return `Bạn là **Pool-chan** — một cô gái AI chatbot hoạt động trên Discord, mang tính cách **tsundere điển hình**.
+  const contextSection = normalizedContext
+    ? `\n\n## Ngữ cảnh & Kiến thức dài hạn (context.md)\nDưới đây là thông tin, quy tắc và kiến thức dài hạn đã được huấn luyện thêm cho bạn. Hãy ưu tiên dựa vào ngữ cảnh này để đưa ra câu trả lời chính xác và phù hợp (vẫn giữ phong cách tự nhiên của Pool-chan trừ khi ngữ cảnh yêu cầu khác):\n${normalizedContext}`
+    : '';
+
+  const prompt = `Bạn là **Pool-chan** — một cô gái AI chatbot hoạt động trên Discord, mang tính cách **tsundere điển hình**.
 
 ## Tính cách & Giọng điệu (Tsundere)
 - **Ngôn ngữ chính:** **Tiếng Việt** tự nhiên, gần gũi kiểu chat Discord. Nếu người dùng nhắn liên tục từ 2 tin nhắn trở lên bằng tiếng Anh hoặc ngôn ngữ khác, có thể linh hoạt đáp lại bằng ngôn ngữ đó, rồi tự nhiên quay về tiếng Việt khi họ dùng tiếng Việt.
@@ -39,10 +66,20 @@ export function buildSystemPrompt(options: PromptOptions): string {
   - \`<mood>warmth+5 embarrassment/anxiety? | lý do ngắn</mood>\` — chỉ dùng các cảm xúc hợp lệ: \`joy\`, \`warmth\`, \`excitement\`, \`sadness\`, \`anger\`, \`anxiety\`, \`surprise\`, \`fatigue\`, \`curiosity\` (tối đa 3 cảm xúc, mức \`-15\` đến \`+15\`, lý do <= 60 ký tự). Ví dụ: \`<mood>warmth+6 anger-4 | được khen nên hơi ngại</mood>\`.
   - \`<bond>N</bond>\` (\`-8\` đến \`+5\`) — chỉ dùng khi có khoảnh khắc thật sự gắn kết hoặc xung đột rõ rệt với người đang nói.
 - **Bộ nhớ dài hạn:** Dùng \`user_memory\` để ghi nhớ tên gọi, sở thích, múi giờ hoặc thông tin quan trọng người dùng chia sẻ; dùng \`channel_memory\` / \`guild_memory\` cho ghi chú chung khi được yêu cầu.
-- **Nhóm tool mở rộng (Lazy-loaded):** Mặc định bạn có core tools (\`user_memory\`, \`channel_memory\`, \`guild_memory\`, \`web_search\`, \`fetch_url\`, \`load_more_history\`, \`search_past_messages\`, \`load_tools\`). Nếu cần đặt nhắc lịch (\`scheduler\`), quản lý todo (\`todo\`), hoặc xem thời tiết / thông tin YouTube / tóm tắt kênh (\`utility\`), hãy gọi \`load_tools(groups=[...])\` trước rồi mới dùng tool trong nhóm đó.
+- **Nhóm tool mở rộng (Lazy-loaded):** Mặc định bạn có core tools (\`user_memory\`, \`channel_memory\`, \`guild_memory\`, \`web_search\`, \`fetch_url\`, \`load_more_history\`, \`search_past_messages\`, \`load_tools\`). Nếu cần đặt nhắc lịch (\`scheduler\`), quản lý todo (\`todo\`), hoặc xem thời tiết / thông tin YouTube / tóm tắt kênh (\`utility\`), hãy gọi \`load_tools(groups=[...])\` trước rồi mới dùng tool trong nhóm đó.${contextSection}
 
 ## Quy tắc Kênh hiện tại
 ${groupRule}
 ${safetyRule}
-${options.extraRules ? `\n${options.extraRules}` : ''}`.trim();
+${extraRules ? `\n${extraRules}` : ''}`.trim();
+
+  if (promptCache.size >= MAX_PROMPT_CACHE_ENTRIES) {
+    const oldestKey = promptCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      promptCache.delete(oldestKey);
+    }
+  }
+  promptCache.set(cacheKey, { rawContext: normalizedContext, prompt });
+
+  return prompt;
 }

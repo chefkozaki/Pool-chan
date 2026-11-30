@@ -52,6 +52,14 @@ interface GroqChatResponse {
       tool_calls?: GroqToolCall[];
     };
   }>;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+    prompt_tokens_details?: {
+      cached_tokens?: number;
+    };
+  };
   error?: {
     message?: string;
     type?: string;
@@ -74,11 +82,17 @@ class GroqHttpError extends Error {
 export function isVisionCapableGroqModel(modelName: string): boolean {
   const lower = modelName.toLowerCase();
   return (
+    lower.includes('qwen3.8') ||
+    lower.includes('qwen-3.8') ||
     lower.includes('llama-4') ||
     lower.includes('vision') ||
     lower.includes('maverick') ||
     lower.includes('scout')
   );
+}
+
+function stripReasoningTags(text: string): string {
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 }
 
 function toGroqTools(decls: AIToolDeclaration[]): GroqToolDeclaration[] {
@@ -569,6 +583,18 @@ export class GroqProvider implements AIProvider {
         }
       }
 
+      const cachedTokens = response.usage?.prompt_tokens_details?.cached_tokens;
+      if (cachedTokens !== undefined) {
+        logger.debug(
+          {
+            model: modelName,
+            cachedTokens,
+            promptTokens: response.usage?.prompt_tokens,
+          },
+          'Groq prompt cache stats',
+        );
+      }
+
       const msg = response.choices?.[0]?.message;
       const toolCalls = msg?.tool_calls ?? [];
 
@@ -600,7 +626,7 @@ export class GroqProvider implements AIProvider {
         continue;
       }
 
-      return (msg?.content ?? '').trim();
+      return stripReasoningTags(msg?.content ?? '');
     }
 
     return 'Hmph... mình suy nghĩ hơi lâu quá số lượt rồi, cậu hỏi gọn lại một chút được không?';

@@ -11,6 +11,7 @@ import {
   getDecryptedUserKeys,
   incrementQuota,
 } from '../memory/apiKeyStore.js';
+import { getContextStore } from '../memory/contextStore.js';
 import {
   getChannelMemory,
   getGuildMemory,
@@ -129,9 +130,12 @@ export async function handleChatTurn(
     const isNsfw =
       message.channel.type === ChannelType.GuildText && message.channel.nsfw;
 
+    const trainingCtx = getContextStore().getPromptContext();
     const systemPrompt = buildSystemPrompt({
       isGroupChannel: options.isGroupActiveChannel && !options.isDm,
       isNsfwChannel: isNsfw || options.isDm,
+      longTermContext: trainingCtx.text,
+      longTermContextVersion: trainingCtx.version,
     });
 
     const channelName =

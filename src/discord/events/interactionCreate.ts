@@ -12,6 +12,7 @@ import {
   handleIgnorePickerInteraction,
 } from '../commands/ignore.js';
 import { COMMAND_MAP } from '../commands/index.js';
+import { TRAIN_MODAL_ID, handleTrainModal } from '../commands/train.js';
 
 export function registerInteractionCreateHandler(
   client: Client,
@@ -46,6 +47,8 @@ export function registerInteractionCreateHandler(
       if (interaction.isModalSubmit()) {
         if (interaction.customId === APIKEY_MODAL_ID) {
           await handleApiKeyModal(interaction);
+        } else if (interaction.customId === TRAIN_MODAL_ID) {
+          await handleTrainModal(interaction);
         }
       }
     } catch (err) {

@@ -7,6 +7,7 @@ import { createDiscordClient } from './discord/client.js';
 import { registerInteractionCreateHandler } from './discord/events/interactionCreate.js';
 import { registerMessageCreateHandler } from './discord/events/messageCreate.js';
 import { registerReadyHandler } from './discord/events/ready.js';
+import { initContextStore } from './memory/contextStore.js';
 import { closeDatabase, initDatabase } from './memory/db.js';
 import { FollowupMerger } from './pipeline/followupMerger.js';
 import { SchedulerService } from './services/schedulerService.js';
@@ -18,6 +19,7 @@ async function bootstrap(): Promise<void> {
   assertBotCredentials(env);
 
   initDatabase(env.databasePath);
+  initContextStore(env.contextFilePath);
 
   const affection = new AffectionManager();
   affection.load();

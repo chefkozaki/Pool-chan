@@ -7,6 +7,7 @@ import { helpCommand } from './help.js';
 import { ignoreCommand } from './ignore.js';
 import { memoryCommand } from './memory.js';
 import { reminderCommand } from './reminder.js';
+import { trainCommand } from './train.js';
 import type { SlashCommand } from './types.js';
 
 export const ALL_COMMANDS: SlashCommand[] = [
@@ -19,6 +20,7 @@ export const ALL_COMMANDS: SlashCommand[] = [
   affectionCommand,
   apikeyCommand,
   reminderCommand,
+  trainCommand,
 ];
 
 export const COMMAND_MAP = new Map<string, SlashCommand>(

@@ -33,9 +33,9 @@ test('KeyPool global cooldown blocks key across all models', () => {
   );
 });
 
-test('buildGroqMessages formats vision images for Llama 4 and strips them for text-only models', () => {
-  assert.equal(isVisionCapableGroqModel('meta-llama/llama-4-scout-17b-16e-instruct'), true);
-  assert.equal(isVisionCapableGroqModel('llama-3.3-70b-versatile'), false);
+test('buildGroqMessages formats vision images for Qwen 3.8 and strips them for text-only models', () => {
+  assert.equal(isVisionCapableGroqModel('qwen/qwen3.8-27b'), true);
+  assert.equal(isVisionCapableGroqModel('openai/gpt-oss-120b'), false);
 
   const imgPart = { inlineData: { mimeType: 'image/png', data: 'iVBORw0KGgo=' } };
   const visionMsgs = buildGroqMessages(

@@ -18,6 +18,8 @@ export const MAX_HISTORY_PER_USER = 1000;
 export const KEY_COOLDOWN_MS = 60_000;
 export const SCHEDULER_POLL_MS = 10_000;
 export const SCHEDULER_MAX_RETRIES = 5;
+export const MAX_TRAINING_CONTEXT_CHARS = 12_000;
+export const CONTEXT_CACHE_TTL_MS = 5_000;
 
 export const EMOTIONS = [
   'joy',

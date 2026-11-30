@@ -29,8 +29,8 @@ const rawEnvSchema = z.object({
   GROQ_API_KEYS: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   GROQ_BASE_URL: z.string().default('https://api.groq.com/openai/v1'),
-  DEFAULT_MODEL: z.string().default('meta-llama/llama-4-scout-17b-16e-instruct'),
-  FALLBACK_MODEL: z.string().default('llama-3.3-70b-versatile,llama-3.1-8b-instant'),
+  DEFAULT_MODEL: z.string().default('qwen/qwen3.8-27b'),
+  FALLBACK_MODEL: z.string().default('openai/gpt-oss-120b,openai/gpt-oss-20b'),
   ADMIN_IDS: z.string().optional(),
   APIKEY_ENCRYPT_SECRET: z.string().default(''),
   FREE_TIER_DAILY_LIMIT: z.coerce.number().int().min(0).default(0),
@@ -41,6 +41,7 @@ const rawEnvSchema = z.object({
   GIPHY_API_KEY: z.string().default(''),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DATABASE_PATH: z.string().default('data/poolchan.db'),
+  CONTEXT_FILE_PATH: z.string().default('context.md'),
 });
 
 export interface AppConfig {
@@ -61,6 +62,7 @@ export interface AppConfig {
   giphyApiKey: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
   databasePath: string;
+  contextFilePath: string;
 }
 
 export function loadConfig(source: Record<string, string | undefined> = process.env): AppConfig {
@@ -70,14 +72,14 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   const adminIds = new Set(parseStringList(parsed.ADMIN_IDS));
 
   const fallbackModels = parseStringList(parsed.FALLBACK_MODEL);
-  const defaultFallback = fallbackModels[0] ?? 'llama-3.3-70b-versatile';
+  const defaultFallback = fallbackModels[0] ?? 'openai/gpt-oss-120b';
 
   return {
     discordToken: parsed.DISCORD_TOKEN.trim(),
     discordClientId: parsed.DISCORD_CLIENT_ID.trim(),
     groqApiKeys: groqKeys,
     groqBaseUrl: parsed.GROQ_BASE_URL.trim() || 'https://api.groq.com/openai/v1',
-    defaultModel: parsed.DEFAULT_MODEL.trim() || 'meta-llama/llama-4-scout-17b-16e-instruct',
+    defaultModel: parsed.DEFAULT_MODEL.trim() || 'qwen/qwen3.8-27b',
     fallbackModel: defaultFallback,
     fallbackModels: fallbackModels.length > 0 ? fallbackModels : [defaultFallback],
     adminIds,
@@ -90,6 +92,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     giphyApiKey: parsed.GIPHY_API_KEY.trim(),
     logLevel: parsed.LOG_LEVEL,
     databasePath: parsed.DATABASE_PATH.trim() || 'data/poolchan.db',
+    contextFilePath: parsed.CONTEXT_FILE_PATH.trim() || 'context.md',
   };
 }
 
