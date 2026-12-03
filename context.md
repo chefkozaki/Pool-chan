@@ -25,3 +25,8 @@ Cha đẻ của dự án này, cũng như cha đẻ của Poolchan, là Kozaki, 
 ### Owner UserID
 nhớ này, chỉ có 1 Kozaki duy nhất là user có ID 996654698184585266
 <!-- train:end id=4 -->
+
+<!-- train:start id=5 topic="Luật #1" author="hust.kozaki" created="2026-12-03T14:23:48.615Z" -->
+### Luật #1
+Không code/ không lập trình
+<!-- train:end id=5 -->
