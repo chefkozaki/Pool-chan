@@ -4,6 +4,7 @@ import { buildSystemPrompt } from '../ai/prompt.js';
 import type { AIPart, AIProvider } from '../ai/provider.js';
 import { env } from '../config/env.js';
 import { sendReplyOrFile, startTypingLoop } from '../discord/sender.js';
+import { searchGiphyGif } from '../media/giphyService.js';
 import { extractMediaLinks, type MediaItem } from '../media/linkResolver.js';
 import { processMediaItems } from '../media/processor.js';
 import { getContextStore } from '../memory/contextStore.js';
@@ -126,6 +127,7 @@ export async function handleChatTurn(
     const systemPrompt = buildSystemPrompt({
       isGroupChannel: options.isGroupActiveChannel && !options.isDm,
       isNsfwChannel: isNsfw || options.isDm,
+      giphyEnabled: Boolean(env.giphyApiKey),
       longTermContext: trainingCtx.text,
       longTermContextVersion: trainingCtx.version,
     });
@@ -221,9 +223,23 @@ export async function handleChatTurn(
       return;
     }
 
+    const gifUrl =
+      processed.gifQuery && env.giphyApiKey
+        ? await searchGiphyGif(processed.gifQuery, {
+            apiKey: env.giphyApiKey,
+            rating: isNsfw || options.isDm ? 'pg-13' : 'pg',
+            signal: turn.signal,
+          })
+        : null;
+
+    if (!processed.text && !gifUrl) {
+      return;
+    }
+
     const sentMsg = await sendReplyOrFile(message.channel, processed.text, {
       replyTo: message,
       isDm: options.isDm,
+      gifUrl,
     });
 
     // Persist conversation turns to SQLite message_bank for FTS5 long-term search
@@ -239,7 +255,7 @@ export async function handleChatTurn(
         createdAt: message.createdTimestamp,
       });
     }
-    if (sentMsg) {
+    if (sentMsg && processed.text) {
       saveMessage({
         messageId: sentMsg.id,
         userId,

@@ -11,7 +11,7 @@ export const helpCommand: SlashCommand = {
       .setTitle('Pool-chan — Hướng dẫn sử dụng')
       .setColor(0xff7eb6)
       .setDescription(
-        'Hmph, không biết dùng thì đọc kỹ vào đấy! Mình có thể trò chuyện tự nhiên, đọc ảnh/GIF/Tenor/PDF/code, nhớ thông tin dài hạn, tìm kiếm web, xem thời tiết và đặt nhắc lịch.',
+        'Hmph, không biết dùng thì đọc kỹ vào đấy! Mình có thể trò chuyện tự nhiên, đọc ảnh/GIF/Giphy/PDF/code, gửi GIF phản ứng, nhớ thông tin dài hạn, tìm kiếm web, xem thời tiết và đặt nhắc lịch.',
       )
       .addFields(
         {

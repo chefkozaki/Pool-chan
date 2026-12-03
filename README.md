@@ -14,7 +14,7 @@ Tính cách mặc định của Pool-chan là **tsundere điển hình** (ngôn 
   - **Gộp tin nhắn gửi dồn (Rapid Follow-up Merging):** Gửi nhiều tin nhắn liên tiếp trong vài giây sẽ hủy lượt đang xử lý cũ và gộp thành một câu hỏi hoàn chỉnh.
 - **Đọc hiểu ngữ cảnh & Đa phương tiện (Vision & Media):**
   - Đọc tin nhắn được **Reply**, tin nhắn **Forward** (`messageSnapshots`), **Embed** của người dùng, và lịch sử kênh gần nhất.
-  - Xem **hình ảnh** (`PNG`, `JPG`, `WEBP`), tự chuyển **GIF → PNG** bằng `sharp`, tự trích xuất link ảnh **Discord CDN / Tenor / Giphy / Imgur** dán trong text.
+  - Xem **hình ảnh** (`PNG`, `JPG`, `WEBP`), tự chuyển **GIF → PNG** bằng `sharp`, tự trích xuất link ảnh **Discord CDN / Giphy / Imgur** dán trong text, và có thể đính kèm GIF phản ứng qua **Giphy API** trong câu trả lời (khi cấu hình `GIPHY_API_KEY`).
   - Đọc trực tiếp file **PDF**, **Audio / Voice Message** và **tệp văn bản / mã nguồn**.
 - **Bộ nhớ dài hạn & Hệ thống Cảm xúc (SQLite `node:sqlite` + `context.md`):**
   - Ghi nhớ thông tin theo từng người dùng (`user_memory`), từng kênh (`channel_memory`), từng server (`guild_memory`) và tìm kiếm tin nhắn cũ bằng **FTS5**.

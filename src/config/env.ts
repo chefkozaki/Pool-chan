@@ -68,7 +68,6 @@ const rawEnvSchema = z.object({
   INFLIGHT_DELAY_MS: z.coerce.number().int().min(0).default(4000),
   HISTORY_LIMIT: z.coerce.number().int().min(1).max(50).default(DEFAULT_HISTORY_LIMIT),
   TIMEZONE: z.string().default('Asia/Ho_Chi_Minh'),
-  TENOR_API_KEY: z.string().default(''),
   GIPHY_API_KEY: z.string().default(''),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DATABASE_PATH: z.string().default('data/poolchan.db'),
@@ -105,7 +104,6 @@ export interface AppConfig {
   inflightDelayMs: number;
   historyLimit: number;
   timezone: string;
-  tenorApiKey: string;
   giphyApiKey: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
   databasePath: string;
@@ -163,7 +161,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     inflightDelayMs: parsed.INFLIGHT_DELAY_MS,
     historyLimit: parsed.HISTORY_LIMIT,
     timezone: parsed.TIMEZONE.trim() || 'Asia/Ho_Chi_Minh',
-    tenorApiKey: parsed.TENOR_API_KEY.trim(),
     giphyApiKey: parsed.GIPHY_API_KEY.trim(),
     logLevel: parsed.LOG_LEVEL,
     databasePath: parsed.DATABASE_PATH.trim() || 'data/poolchan.db',

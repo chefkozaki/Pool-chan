@@ -1,5 +1,6 @@
 import {
   AttachmentBuilder,
+  EmbedBuilder,
   type Message,
   type TextBasedChannel,
 } from 'discord.js';
@@ -103,31 +104,58 @@ export async function sendReplyOrFile(
   options: {
     replyTo?: Message;
     isDm: boolean;
+    gifUrl?: string | null;
   },
 ): Promise<Message | null> {
   if (!channel.isSendable()) return null;
   const safeContent = sanitizeMentions(rawContent).trim();
-  if (!safeContent) return null;
+  const gifEmbed = options.gifUrl
+    ? new EmbedBuilder()
+        .setImage(options.gifUrl)
+        .setColor(0xff7eb6)
+        .setFooter({ text: 'Powered by GIPHY' })
+    : null;
+
+  if (!safeContent && !gifEmbed) return null;
 
   const allowedMentions = { parse: ['users' as const], repliedUser: false };
+
+  if (!safeContent && gifEmbed) {
+    try {
+      if (!options.isDm && options.replyTo) {
+        return await options.replyTo.reply({
+          embeds: [gifEmbed],
+          allowedMentions,
+        });
+      }
+      return await channel.send({
+        embeds: [gifEmbed],
+        allowedMentions,
+      });
+    } catch (err) {
+      logger.warn({ err }, 'Failed sending GIF reply, retrying channel.send');
+      return channel.send({
+        embeds: [gifEmbed],
+        allowedMentions,
+      });
+    }
+  }
 
   if (safeContent.length > FILE_FALLBACK_THRESHOLD) {
     const file = new AttachmentBuilder(Buffer.from(safeContent, 'utf8'), {
       name: 'poolchan_response.md',
     });
     const intro = 'Hmph, nội dung hơi dài nên mình gói thành tệp cho cậu dễ đọc đấy!';
-    if (!options.isDm && options.replyTo) {
-      return options.replyTo.reply({
-        content: intro,
-        files: [file],
-        allowedMentions,
-      });
-    }
-    return channel.send({
+    const payload = {
       content: intro,
       files: [file],
+      ...(gifEmbed ? { embeds: [gifEmbed] } : {}),
       allowedMentions,
-    });
+    };
+    if (!options.isDm && options.replyTo) {
+      return options.replyTo.reply(payload);
+    }
+    return channel.send(payload);
   }
 
   const chunks = splitDiscordMessage(safeContent);
@@ -135,15 +163,18 @@ export async function sendReplyOrFile(
 
   for (let i = 0; i < chunks.length; i += 1) {
     const chunk = chunks[i]!;
+    const embeds = gifEmbed && i === chunks.length - 1 ? [gifEmbed] : undefined;
     try {
       if (i === 0 && !options.isDm && options.replyTo) {
         firstSent = await options.replyTo.reply({
           content: chunk,
+          ...(embeds ? { embeds } : {}),
           allowedMentions,
         });
       } else {
         const sent = await channel.send({
           content: chunk,
+          ...(embeds ? { embeds } : {}),
           allowedMentions,
         });
         if (!firstSent) firstSent = sent;
@@ -152,6 +183,7 @@ export async function sendReplyOrFile(
       logger.warn({ err }, 'Failed sending chunk, retrying channel.send');
       const sent = await channel.send({
         content: chunk,
+        ...(embeds ? { embeds } : {}),
         allowedMentions,
       });
       if (!firstSent) firstSent = sent;

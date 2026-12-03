@@ -14,7 +14,7 @@ const DIRECT_MEDIA_RE =
   /https?:\/\/(?:(?:cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\/[^\s<>)"']+|[^\s<>)"']+\.(?:png|jpe?g|webp|gif)(?:\?[^\s<>)"']*)?)/gi;
 
 const GIF_PLATFORM_RE =
-  /https?:\/\/(?:www\.)?(?:tenor\.com\/view\/[^\s<>)"']+|giphy\.com\/gifs\/[^\s<>)"']+|i\.imgur\.com\/[^\s<>)"']+|imgur\.com\/(?:a\/|gallery\/)?[^\s<>)"']+)/gi;
+  /https?:\/\/(?:www\.)?(?:giphy\.com\/(?:gifs|stickers|media)\/[^\s<>)"']+|i\.imgur\.com\/[^\s<>)"']+|imgur\.com\/(?:a\/|gallery\/)?[^\s<>)"']+)/gi;
 
 const linkCache = new LRUCache<string, string | null>(200, 10 * 3600 * 1000);
 
@@ -46,7 +46,6 @@ function extractMetaImage(html: string): string | null {
     /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
     /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i,
     /<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i,
-    /https:\/\/media\.tenor\.com\/[^\s"'<>]+?\.(?:gif|png|webp|jpg)/i,
     /https:\/\/media\d*\.giphy\.com\/media\/[^\s"'<>]+?\.(?:gif|webp|png|jpg)/i,
   ];
   for (const re of patterns) {
@@ -66,22 +65,7 @@ export async function resolvePlatformMediaUrl(pageUrl: string): Promise<string |
     const parsed = await assertSafePublicUrl(pageUrl);
     const host = parsed.hostname.toLowerCase();
 
-    if (host.includes('tenor.com') && env.tenorApiKey) {
-      const idMatch = parsed.pathname.match(/-(\d+)$/);
-      if (idMatch?.[1]) {
-        const apiUrl = `https://tenor.googleapis.com/v2/posts?ids=${encodeURIComponent(idMatch[1])}&key=${encodeURIComponent(env.tenorApiKey)}`;
-        const resp = await fetch(apiUrl, { signal: AbortSignal.timeout(6000) });
-        if (resp.ok) {
-          const data = (await resp.json()) as {
-            results?: Array<{ media_formats?: { gif?: { url?: string }; tinygif?: { url?: string } } }>;
-          };
-          resolved =
-            data.results?.[0]?.media_formats?.gif?.url ??
-            data.results?.[0]?.media_formats?.tinygif?.url ??
-            null;
-        }
-      }
-    } else if (host.includes('giphy.com') && env.giphyApiKey) {
+    if (host.includes('giphy.com') && env.giphyApiKey) {
       const parts = parsed.pathname.split('-');
       const gifId = parts[parts.length - 1]?.replace(/[^a-zA-Z0-9]/g, '');
       if (gifId) {

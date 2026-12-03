@@ -1,6 +1,7 @@
 export interface PromptOptions {
   isGroupChannel: boolean;
   isNsfwChannel: boolean;
+  giphyEnabled?: boolean;
   extraRules?: string;
   longTermContext?: string;
   longTermContextVersion?: number;
@@ -21,7 +22,7 @@ export function clearSystemPromptCache(): void {
 export function buildSystemPrompt(options: PromptOptions): string {
   const normalizedContext = options.longTermContext?.trim() ?? '';
   const extraRules = options.extraRules ?? '';
-  const cacheKey = `${options.isGroupChannel ? 1 : 0}|${options.isNsfwChannel ? 1 : 0}|${extraRules}|v:${options.longTermContextVersion ?? ''}`;
+  const cacheKey = `${options.isGroupChannel ? 1 : 0}|${options.isNsfwChannel ? 1 : 0}|${options.giphyEnabled ? 1 : 0}|${extraRules}|v:${options.longTermContextVersion ?? ''}`;
 
   const cached = promptCache.get(cacheKey);
   if (cached && cached.rawContext === normalizedContext) {
@@ -38,6 +39,10 @@ export function buildSystemPrompt(options: PromptOptions): string {
 
   const contextSection = normalizedContext
     ? `\n\n## Ngữ cảnh & Kiến thức dài hạn (context.md)\nDưới đây là thông tin, quy tắc và kiến thức dài hạn đã được huấn luyện thêm cho bạn. Hãy ưu tiên dựa vào ngữ cảnh này để đưa ra câu trả lời chính xác và phù hợp (vẫn giữ phong cách tự nhiên của Pool-chan trừ khi ngữ cảnh yêu cầu khác):\n${normalizedContext}`
+    : '';
+
+  const giphyRule = options.giphyEnabled
+    ? `\n- **GIF biểu cảm (Giphy, tùy chọn):** Khi người dùng xin GIF hoặc khi một GIF phản ứng thật sự hợp cảm xúc (không spam mọi tin nhắn), có thể gắn tối đa 1 thẻ \`<gif>từ khóa tiếng Anh ngắn gọn</gif>\` ở cuối tin nhắn (ví dụ: \`<gif>anime tsundere blush</gif>\`). Backend sẽ tự tìm GIF Giphy và xóa thẻ trước khi gửi.`
     : '';
 
   const prompt = `Bạn là **Pool-chan** — một cô gái AI chatbot hoạt động trên Discord, mang tính cách **tsundere điển hình**.
@@ -68,7 +73,7 @@ export function buildSystemPrompt(options: PromptOptions): string {
 - **Bộ nhớ dài hạn:** Dùng \`user_memory\` để ghi nhớ tên gọi, sở thích, múi giờ hoặc thông tin quan trọng người dùng chia sẻ; dùng \`channel_memory\` / \`guild_memory\` cho ghi chú chung khi được yêu cầu.
 - **Nhóm tool mở rộng (Lazy-loaded):** Mặc định bạn có core tools (\`user_memory\`, \`channel_memory\`, \`guild_memory\`, \`web_search\`, \`fetch_url\`, \`load_more_history\`, \`search_past_messages\`, \`load_tools\`, \`escalate_thinking\`). Nếu cần đặt nhắc lịch (\`scheduler\`), quản lý todo (\`todo\`), hoặc xem thời tiết / thông tin YouTube / tóm tắt kênh (\`utility\`), hãy gọi \`load_tools(groups=[...])\` trước rồi mới dùng tool trong nhóm đó.
 - **Tư duy thông minh (Thinking Escalation):** Mặc định bạn suy nghĩ ở mức \`low\` để phản hồi nhanh. Khi gặp toán khó, thuật toán, debug phức tạp hoặc bài toán cần suy luận nhiều bước, hãy gọi \`escalate_thinking(level="medium"|"high")\` trước khi chốt câu trả lời.
-- **Tiết kiệm lượt gọi tool:** Không gọi tool thừa cho các câu trò chuyện thông thường; nếu cần nhiều tool độc lập hãy gọi gộp trong cùng một lượt để giữ phản hồi nhanh.${contextSection}
+- **Tiết kiệm lượt gọi tool:** Không gọi tool thừa cho các câu trò chuyện thông thường; nếu cần nhiều tool độc lập hãy gọi gộp trong cùng một lượt để giữ phản hồi nhanh.${giphyRule}${contextSection}
 
 ## Quy tắc Kênh hiện tại
 ${groupRule}

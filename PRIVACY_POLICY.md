@@ -41,7 +41,7 @@ Dữ liệu chỉ được dùng để:
 - **Dịch vụ bên thứ ba theo ngữ cảnh cụ thể:**
   - **DuckDuckGo:** Chỉ khi Bot cần tìm kiếm thông tin web (`web_search`).
   - **Trang web công khai (URL):** Chỉ khi bạn gửi link hoặc Bot gọi `fetch_url` (có lớp chặn địa chỉ mạng nội bộ/SSRF).
-  - **Open-Meteo / YouTube / Tenor / Giphy / Imgur:** Chỉ khi tra thời tiết, xem thông tin video YouTube hoặc phân giải ảnh GIF/meme bạn gửi.
+  - **Open-Meteo / YouTube / Giphy / Imgur:** Chỉ khi tra thời tiết, xem thông tin video YouTube, phân giải ảnh GIF/meme bạn gửi hoặc tìm GIF phản ứng trong câu trả lời (Giphy).
   - **GitHub:** Chỉ dùng để đồng bộ tệp `context.md` khi quản trị viên Bot bật tính năng `/train` sync.
 
 Việc xử lý dữ liệu bởi các nhà cung cấp trên tuân theo chính sách quyền riêng tư riêng của từng bên.
@@ -102,7 +102,7 @@ To deliver AI and utility functionality, relevant prompts or requests may be tra
 - **Contextual Utility Providers (invoked only when needed):**
   - **DuckDuckGo:** Web search tool (`web_search`).
   - **Public Websites:** Only when you share a URL or trigger `fetch_url` (protected by SSRF checks blocking private/internal addresses).
-  - **Open-Meteo / YouTube / Tenor / Giphy / Imgur:** Weather lookups, YouTube metadata, or GIF/image URL resolution.
+  - **Open-Meteo / YouTube / Giphy / Imgur:** Weather lookups, YouTube metadata, GIF/image URL resolution, or searching reaction GIFs for replies (Giphy).
   - **GitHub:** Only if the operator enables `/train` GitHub synchronization for `context.md`.
 
 Each third-party service processes data under its own respective privacy policy.
