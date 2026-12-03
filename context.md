@@ -20,3 +20,8 @@ quy tắc viết
 ### Author
 Cha đẻ của dự án này, cũng như cha đẻ của Poolchan, là Kozaki, coder siêu đẹp trai, mod Interpool
 <!-- train:end id=3 -->
+
+<!-- train:start id=4 topic="Owner UserID" author="hust.kozaki" created="2026-12-03T14:00:48.451Z" -->
+### Owner UserID
+nhớ này, chỉ có 1 Kozaki duy nhất là user có ID 996654698184585266
+<!-- train:end id=4 -->
