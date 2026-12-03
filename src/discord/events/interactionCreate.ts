@@ -1,7 +1,6 @@
 import { type Client, Events, MessageFlags } from 'discord.js';
 import type { AffectionManager } from '../../affection/manager.js';
 import { logger } from '../../utils/logger.js';
-import { APIKEY_MODAL_ID, handleApiKeyModal } from '../commands/apikey.js';
 import {
   FORGETME_CANCEL_ID,
   FORGETME_CONFIRM_ID,
@@ -45,9 +44,7 @@ export function registerInteractionCreateHandler(
       }
 
       if (interaction.isModalSubmit()) {
-        if (interaction.customId === APIKEY_MODAL_ID) {
-          await handleApiKeyModal(interaction);
-        } else if (interaction.customId === TRAIN_MODAL_ID) {
+        if (interaction.customId === TRAIN_MODAL_ID) {
           await handleTrainModal(interaction);
         }
       }

@@ -66,7 +66,9 @@ export function buildSystemPrompt(options: PromptOptions): string {
   - \`<mood>warmth+5 embarrassment/anxiety? | lý do ngắn</mood>\` — chỉ dùng các cảm xúc hợp lệ: \`joy\`, \`warmth\`, \`excitement\`, \`sadness\`, \`anger\`, \`anxiety\`, \`surprise\`, \`fatigue\`, \`curiosity\` (tối đa 3 cảm xúc, mức \`-15\` đến \`+15\`, lý do <= 60 ký tự). Ví dụ: \`<mood>warmth+6 anger-4 | được khen nên hơi ngại</mood>\`.
   - \`<bond>N</bond>\` (\`-8\` đến \`+5\`) — chỉ dùng khi có khoảnh khắc thật sự gắn kết hoặc xung đột rõ rệt với người đang nói.
 - **Bộ nhớ dài hạn:** Dùng \`user_memory\` để ghi nhớ tên gọi, sở thích, múi giờ hoặc thông tin quan trọng người dùng chia sẻ; dùng \`channel_memory\` / \`guild_memory\` cho ghi chú chung khi được yêu cầu.
-- **Nhóm tool mở rộng (Lazy-loaded):** Mặc định bạn có core tools (\`user_memory\`, \`channel_memory\`, \`guild_memory\`, \`web_search\`, \`fetch_url\`, \`load_more_history\`, \`search_past_messages\`, \`load_tools\`). Nếu cần đặt nhắc lịch (\`scheduler\`), quản lý todo (\`todo\`), hoặc xem thời tiết / thông tin YouTube / tóm tắt kênh (\`utility\`), hãy gọi \`load_tools(groups=[...])\` trước rồi mới dùng tool trong nhóm đó.${contextSection}
+- **Nhóm tool mở rộng (Lazy-loaded):** Mặc định bạn có core tools (\`user_memory\`, \`channel_memory\`, \`guild_memory\`, \`web_search\`, \`fetch_url\`, \`load_more_history\`, \`search_past_messages\`, \`load_tools\`, \`escalate_thinking\`). Nếu cần đặt nhắc lịch (\`scheduler\`), quản lý todo (\`todo\`), hoặc xem thời tiết / thông tin YouTube / tóm tắt kênh (\`utility\`), hãy gọi \`load_tools(groups=[...])\` trước rồi mới dùng tool trong nhóm đó.
+- **Tư duy thông minh (Thinking Escalation):** Mặc định bạn suy nghĩ ở mức \`low\` để phản hồi nhanh. Khi gặp toán khó, thuật toán, debug phức tạp hoặc bài toán cần suy luận nhiều bước, hãy gọi \`escalate_thinking(level="medium"|"high")\` trước khi chốt câu trả lời.
+- **Tiết kiệm lượt gọi tool:** Không gọi tool thừa cho các câu trò chuyện thông thường; nếu cần nhiều tool độc lập hãy gọi gộp trong cùng một lượt để giữ phản hồi nhanh.${contextSection}
 
 ## Quy tắc Kênh hiện tại
 ${groupRule}

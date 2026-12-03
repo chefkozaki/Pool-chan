@@ -15,7 +15,7 @@ export const FORGETME_CANCEL_ID = 'forgetme_cancel';
 export const forgetmeCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName('forgetme')
-    .setDescription('Xóa vĩnh viễn toàn bộ dữ liệu Pool-chan lưu về bạn (memory, bond, lịch sử, API key)'),
+    .setDescription('Xóa vĩnh viễn toàn bộ dữ liệu Pool-chan lưu về bạn (memory, bond, lịch sử)'),
 
   async execute(interaction) {
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -31,7 +31,7 @@ export const forgetmeCommand: SlashCommand = {
 
     await interaction.reply({
       content:
-        'C-cậu chắc chưa đấy?! Xóa xong là mình quên sạch ghi nhớ cá nhân, điểm thân thiết (Bond), nhắc lịch và cả API key cậu đã lưu luôn đó!',
+        'C-cậu chắc chưa đấy?! Xóa xong là mình quên sạch ghi nhớ cá nhân, điểm thân thiết (Bond) và nhắc lịch của cậu luôn đó!',
       components: [row],
       flags: MessageFlags.Ephemeral,
     });

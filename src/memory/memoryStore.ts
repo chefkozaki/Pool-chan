@@ -100,8 +100,6 @@ export function forgetAllUserData(userId: string): Record<string, number> {
     counts.message_bank = Number(db.prepare('DELETE FROM message_bank WHERE user_id = ?').run(userId).changes);
     counts.affection_bond = Number(db.prepare('DELETE FROM affection_bond WHERE user_id = ?').run(userId).changes);
     counts.reminders = Number(db.prepare('DELETE FROM reminders WHERE user_id = ?').run(userId).changes);
-    counts.user_api_keys = Number(db.prepare('DELETE FROM user_api_keys WHERE user_id = ?').run(userId).changes);
-    counts.user_quota = Number(db.prepare('DELETE FROM user_quota WHERE user_id = ?').run(userId).changes);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');

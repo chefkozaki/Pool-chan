@@ -1,7 +1,6 @@
 import { MAX_FUNCTION_TURNS } from '../config/constants.js';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
-import { KeyPool } from './keyPool.js';
 import type {
   AIGenerateOptions,
   AIGenerateResult,
@@ -52,14 +51,6 @@ interface GroqChatResponse {
       tool_calls?: GroqToolCall[];
     };
   }>;
-  usage?: {
-    prompt_tokens?: number;
-    completion_tokens?: number;
-    total_tokens?: number;
-    prompt_tokens_details?: {
-      cached_tokens?: number;
-    };
-  };
   error?: {
     message?: string;
     type?: string;
@@ -77,6 +68,13 @@ class GroqHttpError extends Error {
     super(message);
     this.name = 'GroqHttpError';
   }
+}
+
+export interface GroqProviderOptions {
+  baseUrl?: string;
+  models?: string[];
+  maxFunctionTurns?: number;
+  fetchFn?: typeof fetch;
 }
 
 export function isVisionCapableGroqModel(modelName: string): boolean {
@@ -169,7 +167,6 @@ export function buildGroqMessages(
     messages.push({ role: 'system', content: systemPrompt });
   }
 
-  // Count images from newest to oldest so we keep at most MAX_GROQ_IMAGES
   const rawTurns: Array<{ role: 'user' | 'assistant'; parts: AIPart[] }> = [
     ...history.map((m) => ({
       role: (m.role === 'model' ? 'assistant' : 'user') as 'user' | 'assistant',
@@ -178,7 +175,6 @@ export function buildGroqMessages(
     { role: 'user', parts: currentParts },
   ];
 
-  // Identify which image parts are within the newest MAX_GROQ_IMAGES limit
   const allowedImages = new Set<AIPart>();
   if (options.allowVision) {
     let remaining = MAX_GROQ_IMAGES;
@@ -249,7 +245,6 @@ export function buildGroqMessages(
 
     const prev = messages[messages.length - 1];
     if (prev && prev.role === turn.role) {
-      // Merge consecutive same-role messages
       if (typeof prev.content === 'string' && typeof normalizedContent === 'string') {
         prev.content = `${prev.content}\n${normalizedContent}`;
       } else {
@@ -272,13 +267,53 @@ export function buildGroqMessages(
 }
 
 export class GroqProvider implements AIProvider {
+  private readonly keys: string[];
   private readonly baseUrl: string;
+  private readonly models: string[];
+  private readonly maxFunctionTurns: number;
+  private readonly fetchFn: typeof fetch;
 
-  constructor(
-    private readonly keyPool: KeyPool,
-    baseUrl = env.groqBaseUrl,
-  ) {
-    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  private readonly globalCooldownUntil = new Map<string, number>();
+  private readonly modelCooldownUntil = new Map<string, number>();
+  private rrIndex = 0;
+
+  constructor(apiKeys: string[], options: GroqProviderOptions = {}) {
+    this.keys = apiKeys.map((k) => k.trim()).filter(Boolean);
+    this.baseUrl = (options.baseUrl ?? env.groqBaseUrl).replace(/\/+$/, '');
+    this.models = options.models?.filter(Boolean) ?? env.groqFallbackModels;
+    this.maxFunctionTurns = options.maxFunctionTurns ?? env.maxFunctionTurns ?? MAX_FUNCTION_TURNS;
+    this.fetchFn = options.fetchFn ?? globalThis.fetch;
+  }
+
+  private isKeyHealthy(key: string, model: string, now = Date.now()): boolean {
+    const gUntil = this.globalCooldownUntil.get(key);
+    if (gUntil) {
+      if (now < gUntil) return false;
+      this.globalCooldownUntil.delete(key);
+    }
+    const mk = `${key}::${model}`;
+    const mUntil = this.modelCooldownUntil.get(mk);
+    if (mUntil) {
+      if (now < mUntil) return false;
+      this.modelCooldownUntil.delete(mk);
+    }
+    return true;
+  }
+
+  private getHealthyKeys(model: string): string[] {
+    if (this.keys.length === 0) return [];
+    const len = this.keys.length;
+    const start = this.rrIndex % len;
+    this.rrIndex = (this.rrIndex + 1) % len;
+    const now = Date.now();
+    const out: string[] = [];
+    for (let i = 0; i < len; i += 1) {
+      const k = this.keys[(start + i) % len]!;
+      if (this.isKeyHealthy(k, model, now)) {
+        out.push(k);
+      }
+    }
+    return out;
   }
 
   private async transcribeAudio(
@@ -295,7 +330,7 @@ export class GroqProvider implements AIProvider {
       form.append('model', WHISPER_MODEL);
       form.append('response_format', 'json');
 
-      const resp = await fetch(`${this.baseUrl}/audio/transcriptions`, {
+      const resp = await this.fetchFn(`${this.baseUrl}/audio/transcriptions`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}` },
         body: form,
@@ -361,7 +396,7 @@ export class GroqProvider implements AIProvider {
       body.tool_choice = 'auto';
     }
 
-    const resp = await fetch(`${this.baseUrl}/chat/completions`, {
+    const resp = await this.fetchFn(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -392,12 +427,10 @@ export class GroqProvider implements AIProvider {
   }
 
   async generate(options: AIGenerateOptions): Promise<AIGenerateResult> {
-    const primaryModel = options.model ?? env.defaultModel;
-    const modelsToTry = Array.from(
-      new Set([primaryModel, ...env.fallbackModels].filter(Boolean)),
-    );
+    const modelsToTry = this.models.length > 0 ? this.models : ['qwen/qwen3.8-27b'];
+    const primaryModel = modelsToTry[0]!;
 
-    if (!this.keyPool.hasAnyKeys(options.userKeys)) {
+    if (this.keys.length === 0) {
       return {
         text: '',
         modelUsed: primaryModel,
@@ -412,18 +445,16 @@ export class GroqProvider implements AIProvider {
     let audioTranscripts: Map<string, string> | undefined;
 
     for (const modelName of modelsToTry) {
-      const candidates = this.keyPool.getOrderedCandidates(options.userKeys, modelName, false);
+      const candidates = this.getHealthyKeys(modelName);
       if (candidates.length === 0) {
         skippedDueToCooldown = true;
-        logger.debug({ model: modelName }, 'Skipping Groq model while all keys are in cooldown');
         continue;
       }
 
       let model503Retries = 0;
-      const max503Retries = 2;
 
       for (let idx = 0; idx < candidates.length; idx += 1) {
-        const candidate = candidates[idx]!;
+        const apiKey = candidates[idx]!;
         if (options.signal?.aborted) {
           return { text: '', modelUsed: modelName, error: 'aborted' };
         }
@@ -431,19 +462,14 @@ export class GroqProvider implements AIProvider {
         try {
           if (!audioTranscripts) {
             audioTranscripts = await this.prepareAudioTranscripts(
-              candidate.key,
+              apiKey,
               options.history,
               options.currentParts,
               options.signal,
             );
           }
 
-          const text = await this.runTurnLoop(
-            candidate.key,
-            modelName,
-            options,
-            audioTranscripts,
-          );
+          const text = await this.runTurnLoop(apiKey, modelName, options, audioTranscripts);
           return { text, modelUsed: modelName };
         } catch (err) {
           if (options.signal?.aborted || isAbortError(err)) {
@@ -455,56 +481,38 @@ export class GroqProvider implements AIProvider {
           lastStatus = status;
           lastErrorMsg = err instanceof Error ? err.message : String(err);
 
-          const isInvalidKey =
-            status === 401 ||
-            status === 403 ||
-            code === 'invalid_api_key';
-
           if (status === 503 || status === 502 || status === 500) {
-            logger.warn(
-              { status, model: modelName, retry: model503Retries + 1 },
-              'Groq model temporarily unavailable',
-            );
-            if (model503Retries < max503Retries) {
+            if (model503Retries < 2) {
               model503Retries += 1;
-              await new Promise((r) => setTimeout(r, 800 * model503Retries));
+              await new Promise((r) => setTimeout(r, 500 * model503Retries));
               idx -= 1;
               continue;
             }
             break;
           }
 
-          if (isInvalidKey) {
-            this.keyPool.markUnhealthy(candidate.key, 300_000);
-            logger.warn(
-              { status, model: modelName, keySource: candidate.source, isInvalidKey: true },
-              'Groq key invalid, cooling down globally',
-            );
+          if (status === 401 || status === 403 || code === 'invalid_api_key') {
+            this.globalCooldownUntil.set(apiKey, Date.now() + 300_000);
             continue;
           }
 
           if (status === 429) {
             const cooldownMs =
               err instanceof GroqHttpError && err.retryAfterMs ? err.retryAfterMs : 60_000;
-            this.keyPool.markUnhealthy(candidate.key, cooldownMs, modelName);
-            logger.warn(
-              { status, model: modelName, keySource: candidate.source, cooldownMs },
-              'Groq model rate-limited (429), cooling down for this model',
-            );
+            this.modelCooldownUntil.set(`${apiKey}::${modelName}`, Date.now() + cooldownMs);
             continue;
           }
 
-          if (status === 404 || code === 'model_not_found' || code === 'model_decommissioned') {
-            logger.warn({ model: modelName, code }, 'Groq model unavailable, trying fallback');
+          if (
+            status === 404 ||
+            code === 'model_not_found' ||
+            code === 'model_decommissioned' ||
+            (status === 400 && code === 'tool_use_failed')
+          ) {
             break;
           }
 
-          if (status === 400 && code === 'tool_use_failed') {
-            logger.warn({ model: modelName }, 'Groq tool_use_failed, trying next fallback model');
-            break;
-          }
-
-          logger.error({ err, status, code, model: modelName }, 'Groq request failed');
+          logger.error({ err, status, code, model: modelName }, 'Groq fallback request failed');
           return {
             text: '',
             modelUsed: modelName,
@@ -520,7 +528,7 @@ export class GroqProvider implements AIProvider {
         text: '',
         modelUsed: primaryModel,
         error: 'rate_limit',
-        errorMessage: lastErrorMsg || 'All Groq models are temporarily in rate-limit cooldown.',
+        errorMessage: lastErrorMsg || 'All Groq fallback models are temporarily in rate-limit cooldown.',
       };
     }
     if (lastStatus === 503 || lastStatus === 502 || lastStatus === 500) {
@@ -548,7 +556,7 @@ export class GroqProvider implements AIProvider {
 
     const temperature = options.temperature ?? 0.9;
 
-    for (let turn = 0; turn < MAX_FUNCTION_TURNS; turn += 1) {
+    for (let turn = 0; turn < this.maxFunctionTurns; turn += 1) {
       if (options.signal?.aborted) {
         throw new DOMException('Aborted', 'AbortError');
       }
@@ -567,7 +575,6 @@ export class GroqProvider implements AIProvider {
           options.signal,
         );
       } catch (err) {
-        // If Groq model fails tool calling syntax on first attempt, retry once without tools
         if (err instanceof GroqHttpError && err.status === 400 && err.code === 'tool_use_failed' && groqTools.length > 0) {
           logger.warn({ model: modelName }, 'Groq tool_use_failed — retrying turn without tools');
           response = await this.callChatCompletions(
@@ -581,18 +588,6 @@ export class GroqProvider implements AIProvider {
         } else {
           throw err;
         }
-      }
-
-      const cachedTokens = response.usage?.prompt_tokens_details?.cached_tokens;
-      if (cachedTokens !== undefined) {
-        logger.debug(
-          {
-            model: modelName,
-            cachedTokens,
-            promptTokens: response.usage?.prompt_tokens,
-          },
-          'Groq prompt cache stats',
-        );
       }
 
       const msg = response.choices?.[0]?.message;

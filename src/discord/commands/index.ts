@@ -1,5 +1,4 @@
 import { affectionCommand } from './affection.js';
-import { apikeyCommand } from './apikey.js';
 import { channelCommand } from './channel.js';
 import { clearCommand } from './clear.js';
 import { forgetmeCommand } from './forgetme.js';
@@ -18,7 +17,6 @@ export const ALL_COMMANDS: SlashCommand[] = [
   memoryCommand,
   forgetmeCommand,
   affectionCommand,
-  apikeyCommand,
   reminderCommand,
   trainCommand,
 ];

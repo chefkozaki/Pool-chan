@@ -2,6 +2,7 @@ import path from 'node:path';
 import {
   ActionRowBuilder,
   AttachmentBuilder,
+  type ChatInputCommandInteraction,
   MessageFlags,
   ModalBuilder,
   type ModalSubmitInteraction,
@@ -13,6 +14,11 @@ import {
 } from 'discord.js';
 import { env } from '../../config/env.js';
 import { getContextStore } from '../../memory/contextStore.js';
+import {
+  type GitHubSyncResult,
+  isGitHubSyncEnabled,
+  syncContextToGitHub,
+} from '../../services/githubSyncService.js';
 import type { SlashCommand } from './types.js';
 
 export const TRAIN_MODAL_ID = 'train_add_modal';
@@ -40,20 +46,53 @@ function truncatePreview(text: string, maxLen = 140): string {
   return `${singleLine.slice(0, maxLen - 1)}…`;
 }
 
-function addEntryAndBuildReply(
+function formatSyncStatusLine(result: GitHubSyncResult): string {
+  if (result.status === 'synced') {
+    const shortSha = result.commitSha ? result.commitSha.slice(0, 7) : 'ok';
+    const branch = result.branch || env.githubBranch;
+    const methodLabel = result.method ?? 'git';
+    return `\n🔄 Đã tự động commit & push lên GitHub (\`${branch}\` • \`${shortSha}\` qua ${methodLabel}).`;
+  }
+  if (result.status === 'noop') {
+    const branch = result.branch || env.githubBranch;
+    return `\n🔄 GitHub (\`${branch}\`) đã đồng bộ sẵn.`;
+  }
+  if (result.status === 'error') {
+    return `\n⚠️ Đã lưu cục bộ nhưng chưa push lên GitHub được: ${result.message}`;
+  }
+  return '';
+}
+
+async function respondEphemeral(
+  interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
+  content: string,
+): Promise<void> {
+  if (interaction.deferred || interaction.replied) {
+    await interaction.editReply({ content });
+  } else {
+    await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+  }
+}
+
+async function addEntryAndBuildReply(
   content: string,
   topic: string | undefined,
   author: string,
-): string {
+): Promise<string> {
   const store = getContextStore();
   const entry = store.addEntry(content, { topic, author });
   const snap = store.getSnapshot();
+  const syncResult = await syncContextToGitHub({
+    filePath: snap.filePath,
+    content: snap.rawContent,
+    commitMessage: `chore(train): add context #${entry.id} (${entry.topic})`,
+  });
   const truncatedNote = snap.truncated
     ? `\n⚠️ Context đã vượt ngưỡng ${snap.stats.maxPromptChars} ký tự và đang bị cắt bớt khi gửi AI.`
     : '';
   return (
     `Hmph, được rồi! Mình đã ghi nhớ mục **#${entry.id}** (${entry.topic}) vào \`${path.basename(snap.filePath)}\`.\n` +
-    `Cache đã cập nhật ngay (v${snap.version} • ${snap.promptContent.length}/${snap.stats.maxPromptChars} ký tự).${truncatedNote}`
+    `Cache đã cập nhật ngay (v${snap.version} • ${snap.promptContent.length}/${snap.stats.maxPromptChars} ký tự).${truncatedNote}${formatSyncStatusLine(syncResult)}`
   );
 }
 
@@ -150,30 +189,36 @@ export const trainCommand: SlashCommand = {
         return;
       }
 
+      const syncEnabled = isGitHubSyncEnabled();
+      if (syncEnabled) {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      }
+
       try {
-        const replyMsg = addEntryAndBuildReply(
+        const replyMsg = await addEntryAndBuildReply(
           content,
           topic,
           interaction.user.username,
         );
-        await interaction.reply({
-          content: replyMsg,
-          flags: MessageFlags.Ephemeral,
-        });
+        await respondEphemeral(interaction, replyMsg);
       } catch (err) {
-        await interaction.reply({
-          content: `Không thêm được context: ${err instanceof Error ? err.message : 'Lỗi không xác định'}`,
-          flags: MessageFlags.Ephemeral,
-        });
+        await respondEphemeral(
+          interaction,
+          `Không thêm được context: ${err instanceof Error ? err.message : 'Lỗi không xác định'}`,
+        );
       }
       return;
     }
 
     if (sub === 'view') {
       const snap = store.getSnapshot();
+      const syncStatusLine = isGitHubSyncEnabled()
+        ? `🔄 GitHub Auto-Sync: **Bật** (\`${env.githubBranch}\`, mode \`${env.githubSyncMode}\`)`
+        : '🔄 GitHub Auto-Sync: **Tắt**';
+
       if (snap.entries.length === 0 && !snap.promptContent) {
         await interaction.reply({
-          content: `\`${path.basename(snap.filePath)}\` hiện chưa có ngữ cảnh dài hạn nào đâu. Dùng \`/train add\` để thêm hoặc sửa trực tiếp file nhé.`,
+          content: `\`${path.basename(snap.filePath)}\` hiện chưa có ngữ cảnh dài hạn nào đâu. Dùng \`/train add\` để thêm hoặc sửa trực tiếp file nhé.\n${syncStatusLine}`,
           flags: MessageFlags.Ephemeral,
         });
         return;
@@ -183,6 +228,7 @@ export const trainCommand: SlashCommand = {
         `📄 **${path.basename(snap.filePath)}** — **${snap.entries.length}** mục \`/train\``,
         `📏 Độ dài prompt: **${snap.promptContent.length}/${snap.stats.maxPromptChars}** ký tự${snap.truncated ? ' *(đã cắt bớt)*' : ''}`,
         `⚡ Cache: **v${snap.version}** (hits: **${snap.stats.cacheHits}**, disk reads: **${snap.stats.diskReads}**)`,
+        syncStatusLine,
       ];
 
       const entryLines = snap.entries.map(
@@ -221,25 +267,52 @@ export const trainCommand: SlashCommand = {
 
     if (sub === 'remove') {
       const id = interaction.options.getInteger('id', true);
+      if (isGitHubSyncEnabled()) {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      }
       const removed = store.removeEntry(id);
-      await interaction.reply({
-        content: removed
-          ? `Đã xóa mục context **#${id}** khỏi \`${path.basename(store.filePath)}\` và làm mới cache rồi nhé.`
-          : `Không tìm thấy mục context **#${id}** nào trong \`${path.basename(store.filePath)}\` cả.`,
-        flags: MessageFlags.Ephemeral,
+      if (!removed) {
+        await respondEphemeral(
+          interaction,
+          `Không tìm thấy mục context **#${id}** nào trong \`${path.basename(store.filePath)}\` cả.`,
+        );
+        return;
+      }
+      const snap = store.getSnapshot();
+      const syncResult = await syncContextToGitHub({
+        filePath: snap.filePath,
+        content: snap.rawContent,
+        commitMessage: `chore(train): remove context #${id}`,
       });
+      await respondEphemeral(
+        interaction,
+        `Đã xóa mục context **#${id}** khỏi \`${path.basename(store.filePath)}\` và làm mới cache rồi nhé.${formatSyncStatusLine(syncResult)}`,
+      );
       return;
     }
 
     if (sub === 'clear') {
+      if (isGitHubSyncEnabled()) {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      }
       const count = store.clearEntries();
-      await interaction.reply({
-        content:
-          count > 0
-            ? `Đã xóa sạch **${count}** mục/nội dung và đưa \`${path.basename(store.filePath)}\` về trạng thái trống rồi đấy.`
-            : `\`${path.basename(store.filePath)}\` vốn đã trống sẵn rồi mà!`,
-        flags: MessageFlags.Ephemeral,
+      if (count <= 0) {
+        await respondEphemeral(
+          interaction,
+          `\`${path.basename(store.filePath)}\` vốn đã trống sẵn rồi mà!`,
+        );
+        return;
+      }
+      const snap = store.getSnapshot();
+      const syncResult = await syncContextToGitHub({
+        filePath: snap.filePath,
+        content: snap.rawContent,
+        commitMessage: 'chore(train): clear context.md',
       });
+      await respondEphemeral(
+        interaction,
+        `Đã xóa sạch **${count}** mục/nội dung và đưa \`${path.basename(store.filePath)}\` về trạng thái trống rồi đấy.${formatSyncStatusLine(syncResult)}`,
+      );
       return;
     }
 
@@ -267,16 +340,17 @@ export async function handleTrainModal(interaction: ModalSubmitInteraction): Pro
   const topic = interaction.fields.getTextInputValue('topic').trim() || undefined;
   const content = interaction.fields.getTextInputValue('content').trim();
 
+  if (isGitHubSyncEnabled()) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  }
+
   try {
-    const replyMsg = addEntryAndBuildReply(content, topic, interaction.user.username);
-    await interaction.reply({
-      content: replyMsg,
-      flags: MessageFlags.Ephemeral,
-    });
+    const replyMsg = await addEntryAndBuildReply(content, topic, interaction.user.username);
+    await respondEphemeral(interaction, replyMsg);
   } catch (err) {
-    await interaction.reply({
-      content: `Không lưu được context: ${err instanceof Error ? err.message : 'Lỗi không xác định'}`,
-      flags: MessageFlags.Ephemeral,
-    });
+    await respondEphemeral(
+      interaction,
+      `Không lưu được context: ${err instanceof Error ? err.message : 'Lỗi không xác định'}`,
+    );
   }
 }

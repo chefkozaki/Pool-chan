@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { TTL_MESSAGES } from '../src/config/constants.js';
 import { createToolRegistry } from '../src/tools/index.js';
 import { ToolGroupManager } from '../src/tools/toolGroups.js';
 
@@ -51,4 +52,13 @@ test('ToolRegistry validates Zod schemas and enforces lazy group loading', async
     await registry.execute('todo_add', { text: '' }, ctx),
   ) as { error?: string };
   assert.ok(invalid.error?.includes('không hợp lệ'));
+
+  // escalate_thinking is a core tool with TTL_MESSAGES = 5
+  assert.equal(TTL_MESSAGES, 5);
+  assert.ok(declNames.includes('escalate_thinking'));
+  const escalated = JSON.parse(
+    await registry.execute('escalate_thinking', { level: 'high', reason: 'Complex proof' }, ctx),
+  ) as { escalated?: boolean; requestedLevel?: string };
+  assert.equal(escalated.escalated, true);
+  assert.equal(escalated.requestedLevel, 'high');
 });

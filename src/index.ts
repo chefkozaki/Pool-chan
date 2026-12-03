@@ -1,7 +1,10 @@
 import type { Message } from 'discord.js';
 import { AffectionManager } from './affection/manager.js';
+import { FallbackAIProvider } from './ai/compositeProvider.js';
+import { GeminiProvider } from './ai/geminiProvider.js';
 import { GroqProvider } from './ai/groqProvider.js';
 import { KeyPool } from './ai/keyPool.js';
+import type { AIProvider } from './ai/provider.js';
 import { assertBotCredentials, env } from './config/env.js';
 import { createDiscordClient } from './discord/client.js';
 import { registerInteractionCreateHandler } from './discord/events/interactionCreate.js';
@@ -10,6 +13,7 @@ import { registerReadyHandler } from './discord/events/ready.js';
 import { initContextStore } from './memory/contextStore.js';
 import { closeDatabase, initDatabase } from './memory/db.js';
 import { FollowupMerger } from './pipeline/followupMerger.js';
+import { UserCooldownTracker } from './pipeline/userCooldown.js';
 import { SchedulerService } from './services/schedulerService.js';
 import { createToolRegistry } from './tools/index.js';
 import { ToolGroupManager } from './tools/toolGroups.js';
@@ -24,11 +28,41 @@ async function bootstrap(): Promise<void> {
   const affection = new AffectionManager();
   affection.load();
 
-  const keyPool = new KeyPool(env.groqApiKeys);
-  const aiProvider = new GroqProvider(keyPool, env.groqBaseUrl);
+  const groqProvider =
+    env.groqApiKeys.length > 0
+      ? new GroqProvider(env.groqApiKeys, {
+          baseUrl: env.groqBaseUrl,
+          models: env.groqFallbackModels,
+          maxFunctionTurns: env.maxFunctionTurns,
+        })
+      : null;
+
+  let aiProvider: AIProvider;
+  if (env.geminiApiKeys.length > 0) {
+    const keyPool = new KeyPool(env.geminiApiKeys, {
+      defaultModel: env.defaultModel,
+      fallbackModels: env.fallbackModels,
+      stateFile: env.stateFile,
+    });
+    const geminiProvider = new GeminiProvider(keyPool, {
+      defaultModel: env.defaultModel,
+      defaultThinkingLevel: env.thinkingLevel,
+      includeThought: env.includeThought,
+      defaultModel503Retries: env.defaultModel503Retries,
+      unstickOn503: env.unstickOn503,
+      maxFunctionTurns: env.maxFunctionTurns,
+    });
+    aiProvider = new FallbackAIProvider(geminiProvider, groqProvider);
+  } else if (groqProvider) {
+    aiProvider = groqProvider;
+  } else {
+    throw new Error('No AI provider keys configured.');
+  }
+
   const toolRegistry = createToolRegistry();
   const toolGroups = new ToolGroupManager();
   const merger = new FollowupMerger<Message>(env.inflightDelayMs);
+  const userCooldown = new UserCooldownTracker(env.userCooldownMs);
 
   const client = createDiscordClient();
   const scheduler = new SchedulerService(client);
@@ -39,6 +73,7 @@ async function bootstrap(): Promise<void> {
     affection,
     toolRegistry,
     toolGroups,
+    userCooldown,
   });
   registerInteractionCreateHandler(client, { affection });
 

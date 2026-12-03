@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addUserKey,
-  getDecryptedUserKeys,
-  listUserKeys,
-} from '../src/memory/apiKeyStore.js';
-import {
   getClearCheckpoint,
   isActiveChannel,
   isIgnoredChannel,
@@ -23,7 +18,7 @@ import {
 } from '../src/memory/memoryStore.js';
 import { saveMessage, searchMessages } from '../src/memory/messageBank.js';
 
-test('SQLite channel config, memory store, FTS5 search, BYOK and forgetme', () => {
+test('SQLite channel config, memory store, FTS5 search, and forgetme', () => {
   initDatabase(':memory:');
 
   try {
@@ -69,19 +64,10 @@ test('SQLite channel config, memory store, FTS5 search, BYOK and forgetme', () =
     // Ensure FTS5 operator-like input never throws syntax errors
     assert.doesNotThrow(() => searchMessages('AND OR NOT "unclosed * : ( )', { channelId: 'c1' }));
 
-    // BYOK encryption round-trip
-    const secret = 'super-strong-test-secret';
-    addUserKey('u1', 'AIzaSyTestKey12345678', 'main', secret);
-    const masked = listUserKeys('u1', secret);
-    assert.equal(masked.length, 1);
-    assert.equal(masked[0]!.masked, 'AIza...5678');
-    assert.deepEqual(getDecryptedUserKeys('u1', secret), ['AIzaSyTestKey12345678']);
-
     // Forget me removes everything for u1
     forgetAllUserData('u1');
     assert.deepEqual(getUserMemory('u1'), {});
     assert.equal(searchMessages('mưa', { userId: 'u1' }).length, 0);
-    assert.equal(listUserKeys('u1', secret).length, 0);
   } finally {
     closeDatabase();
   }

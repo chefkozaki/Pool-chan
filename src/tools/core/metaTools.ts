@@ -6,6 +6,11 @@ const loadToolsSchema = z.object({
   groups: z.array(z.enum(AVAILABLE_TOOL_GROUPS)).min(1),
 });
 
+const escalateThinkingSchema = z.object({
+  level: z.enum(['medium', 'high']),
+  reason: z.string().max(200).optional(),
+});
+
 export function registerMetaTools(registry: ToolRegistry): void {
   const desc = Object.entries(TOOL_GROUP_DESCRIPTIONS)
     .map(([k, v]) => `${k}: ${v}`)
@@ -66,6 +71,36 @@ export function registerMetaTools(registry: ToolRegistry): void {
       return JSON.stringify({
         unloaded,
         activeGroups: ctx.toolGroups.getLoadedGroups(ctx.channelId),
+      });
+    },
+  });
+
+  registry.register({
+    name: 'escalate_thinking',
+    description:
+      'Nâng mức suy nghĩ (thinking level) lên medium hoặc high cho lượt trả lời hiện tại khi gặp bài toán khó, lập trình phức tạp, debug sâu hoặc suy luận nhiều bước.',
+    group: 'core',
+    schema: escalateThinkingSchema,
+    parameters: {
+      type: 'object',
+      properties: {
+        level: {
+          type: 'string',
+          enum: ['medium', 'high'],
+          description: 'Mức thinking cần nâng cấp (medium hoặc high)',
+        },
+        reason: {
+          type: 'string',
+          description: 'Lý do ngắn gọn cần suy nghĩ sâu hơn',
+        },
+      },
+      required: ['level'],
+    },
+    execute: async (args) => {
+      return JSON.stringify({
+        escalated: true,
+        requestedLevel: args.level,
+        reason: args.reason ?? null,
       });
     },
   });

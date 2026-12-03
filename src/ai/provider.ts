@@ -38,12 +38,14 @@ export interface AIToolDeclaration {
   parameters: AIToolParameterSchema;
 }
 
+export type GeminiThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';
+
 export interface AIGenerateOptions {
   systemPrompt: string;
   history: AIMessage[];
   currentParts: AIPart[];
-  userKeys?: string[];
   model?: string;
+  thinkingLevel?: GeminiThinkingLevel;
   temperature?: number;
   signal?: AbortSignal;
   getTools?: () => AIToolDeclaration[];

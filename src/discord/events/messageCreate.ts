@@ -72,10 +72,7 @@ export function registerMessageCreateHandler(
       if (!cleanText && mediaItems.length === 0) return;
 
       const isGroupActiveChannel = !isDm && active && !mentioned && !repliedToBot;
-      const shouldMergeFollowups = isDm || active;
-      const key = shouldMergeFollowups
-        ? `${message.channelId}:${message.author.id}`
-        : `${message.channelId}:${message.id}`;
+      const key = `${message.channelId}:${message.author.id}`;
 
       await merger.submit(
         key,

@@ -6,11 +6,6 @@ import { env } from '../config/env.js';
 import { sendReplyOrFile, startTypingLoop } from '../discord/sender.js';
 import { extractMediaLinks, type MediaItem } from '../media/linkResolver.js';
 import { processMediaItems } from '../media/processor.js';
-import {
-  checkQuota,
-  getDecryptedUserKeys,
-  incrementQuota,
-} from '../memory/apiKeyStore.js';
 import { getContextStore } from '../memory/contextStore.js';
 import {
   getChannelMemory,
@@ -29,31 +24,30 @@ import {
   extractForwardedParts,
 } from './historyBuilder.js';
 import { postProcessReply } from './postProcessor.js';
+import type { UserCooldownTracker } from './userCooldown.js';
 
 export interface ChatPipelineDeps {
   aiProvider: AIProvider;
   affection: AffectionManager;
   toolRegistry: ToolRegistry;
   toolGroups: ToolGroupManager;
+  userCooldown?: UserCooldownTracker;
 }
 
-function getNextMidnightPacificUnix(): number {
-  const now = new Date();
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
+async function waitCooldownWithAbort(ms: number, signal: AbortSignal): Promise<boolean> {
+  if (ms <= 0) return !signal.aborted;
+  if (signal.aborted) return false;
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
   });
-  const parts = fmt.formatToParts(now);
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-  const secondsIntoDay = get('hour') * 3600 + get('minute') * 60 + get('second');
-  const remainingSec = Math.max(60, 86400 - secondsIntoDay);
-  return Math.floor(Date.now() / 1000) + remainingSec;
 }
 
 export function buildMediaItemsForMessage(msg: Message): MediaItem[] {
@@ -82,16 +76,14 @@ export async function handleChatTurn(
     logger.debug({ channelId, expiredGroups }, 'Expired tool groups');
   }
 
-  const userKeys = getDecryptedUserKeys(userId);
   const isAdmin = env.adminIds.has(userId);
-  if (!isAdmin && !checkQuota(userId, env.freeTierDailyLimit, userKeys.length > 0)) {
-    const resetUnix = getNextMidnightPacificUnix();
-    await sendReplyOrFile(
-      message.channel,
-      `Hmph! Hôm nay cậu hết lượt miễn phí rồi đó! Chờ đến <t:${resetUnix}:R> hoặc dùng \`/apikey add\` để tự gắn Groq API key của cậu vào đi~`,
-      { replyTo: message, isDm: options.isDm },
-    );
-    return;
+  if (!isAdmin && deps.userCooldown) {
+    const waitMs = deps.userCooldown.getWaitMs(userId);
+    if (waitMs > 0) {
+      logger.debug({ userId, channelId, waitMs }, 'Applying soft per-user anti-spam cooldown');
+      const ok = await waitCooldownWithAbort(waitMs, turn.signal);
+      if (!ok) return;
+    }
   }
 
   const typing = startTypingLoop(message.channel);
@@ -170,12 +162,15 @@ export async function handleChatTurn(
       { text: metadataLines },
     ];
 
+    if (!isAdmin) {
+      deps.userCooldown?.markUsed(userId);
+    }
+
     const aiStartMs = Date.now();
     const result = await deps.aiProvider.generate({
       systemPrompt,
       history,
       currentParts,
-      userKeys,
       signal: turn.signal,
       getTools: () => deps.toolRegistry.getDeclarationsForChannel(channelId, deps.toolGroups),
       onToolCall: (name, args) =>
@@ -202,19 +197,15 @@ export async function handleChatTurn(
         result.error === 'rate_limit'
           ? 'Á—! Hệ thống đang chạm giới hạn lượt gọi (429) rồi, chờ chút rồi nhắn lại với mình nhé!'
           : result.error === 'overloaded'
-            ? 'Hmph, máy chủ Groq AI đang quá tải tạm thời (503) rồi! Chờ vài giây rồi nhắn lại nhé.'
+            ? 'Hmph, máy chủ AI đang quá tải tạm thời (503) rồi! Chờ vài giây rồi nhắn lại nhé.'
             : result.error === 'invalid_keys'
-              ? 'Hmph, API key bị từ chối hết rồi! Nhờ admin hoặc cậu kiểm tra lại key bằng `/apikey list` đi.'
+              ? 'Hmph, toàn bộ API key đều đang bị từ chối rồi! Nhờ admin kiểm tra lại cấu hình key đi.'
               : 'Ưm... đầu óc mình tự nhiên trục trặc kết nối tới máy chủ AI rồi, thử lại sau một chút nhé.';
       await sendReplyOrFile(message.channel, errReply, {
         replyTo: message,
         isDm: options.isDm,
       });
       return;
-    }
-
-    if (!isAdmin) {
-      incrementQuota(userId);
     }
 
     const processed = postProcessReply(result.text, {

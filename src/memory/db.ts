@@ -138,26 +138,6 @@ export function initDatabase(dbPath = 'data/poolchan.db'): DatabaseSync {
 
     CREATE INDEX IF NOT EXISTS idx_todos_channel
       ON todos(channel_id, done);
-
-    CREATE TABLE IF NOT EXISTS user_api_keys (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id TEXT NOT NULL,
-      encrypted_key TEXT NOT NULL,
-      iv TEXT NOT NULL,
-      auth_tag TEXT NOT NULL,
-      label TEXT,
-      created_at INTEGER NOT NULL
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_user_api_keys_user
-      ON user_api_keys(user_id);
-
-    CREATE TABLE IF NOT EXISTS user_quota (
-      user_id TEXT NOT NULL,
-      date_key TEXT NOT NULL,
-      used_count INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (user_id, date_key)
-    );
   `);
 
   dbInstance = db;
